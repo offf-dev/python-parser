@@ -25,6 +25,7 @@ TELEGRAM_TOKEN = os.getenv("TG_BOT_TOKEN")
 CHAT_ID = int(os.getenv("TG_CHAT_ID"))
 DATA_FILE = 'data/triggers.json'
 MEMBERS_FILE = 'data/active_members.json'
+SELF_WEIGHT = float(os.getenv("NC_SELF_WEIGHT", "0.3"))  # вес отправителя триггера (у остальных 1.0)
 
 if TELEGRAM_TOKEN is None or CHAT_ID is None:
     print("[FATAL] Не заданы TG_BOT_TOKEN или TG_CHAT_ID в переменных окружения!")
@@ -80,10 +81,13 @@ def save_members_now():
     except Exception as e:
         print(f"[ERROR] Не удалось сохранить участников мгновенно: {e}")
 
-async def get_random_mention():
+async def get_random_mention(exclude_id=None):
+    """Случайный участник; отправитель триггера (exclude_id) выпадает реже остальных"""
     if not active_members:
         return "какого-то бедолагу"
-    return random.choice(list(active_members.values()))["mention"]
+    ids = list(active_members)
+    weights = [SELF_WEIGHT if uid == exclude_id else 1.0 for uid in ids]
+    return active_members[random.choices(ids, weights=weights)[0]]["mention"]
 
 load_members()
 
@@ -169,7 +173,7 @@ async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         triggers[i]["count"] = triggers[i].get("count", 0) + 1
         save_triggers()
 
-        mention = await get_random_mention()
+        mention = await get_random_mention(msg.from_user.id if msg.from_user else None)
         count = triggers[i]["count"]
 
 #         final = f"<b>{trigger['response'].rstrip()} -> {mention}. Это уже {count}-й раз, когда кто-то сказал «{keyword}»!</b>"
