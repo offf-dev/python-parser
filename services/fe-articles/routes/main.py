@@ -7,6 +7,7 @@ from flask import Blueprint, render_template, request
 from sqlalchemy import text
 
 import config
+import netguard
 import normalize
 import parser
 import storage
@@ -94,7 +95,16 @@ def index():
             "active": resource.get("active", False),
         }
 
-        if action == "save":
+        url_error = None
+        try:
+            netguard.check_url(current["url"])
+        except netguard.UnsafeURL as e:
+            url_error = f"URL не принят: {e}"
+
+        if action == "save" and url_error:
+            error = url_error
+            resource = current
+        elif action == "save":
             if config.READONLY_DB and config.USE_DB_FOR_RESOURCES:
                 success = f"[READONLY] would save: {current['name']}"
                 resource = current

@@ -16,6 +16,7 @@ import bot
 import config
 import filters
 import heartbeat
+import netguard
 import normalize
 import storage
 from logging_setup import get_logger
@@ -130,6 +131,8 @@ async def fetch_html(url: str, *, headers=None, retries=None, timeout_ms=None,
     Это надёжнее чем networkidle для JS-рендеренных листингов: гарантия что
     нужный нам контент уже сгенерирован.
     """
+    # Только публичные http(s)-адреса — см. netguard.py.
+    await netguard.check_url_async(url)
     headers = headers or _DEFAULT_HEADERS
     retries = retries or config.PAGE_GOTO_RETRIES
     timeout_ms = timeout_ms or config.PAGE_GOTO_TIMEOUT_MS
@@ -154,6 +157,7 @@ async def fetch_html(url: str, *, headers=None, retries=None, timeout_ms=None,
                 user_agent=headers["User-Agent"],
                 viewport={"width": 1920, "height": 1080},
             )
+            await netguard.guard_context(context)
             page = await context.new_page()
             for script in _STEALTH_INIT:
                 await page.add_init_script(script)
@@ -237,12 +241,14 @@ async def fetch_html(url: str, *, headers=None, retries=None, timeout_ms=None,
 async def get_page_html_for_debug(url: str) -> str:
     """Упрощённая версия для /debug — без антидетекта, без ретраев."""
     try:
+        await netguard.check_url_async(url)
         async with async_playwright() as p:
             browser = await p.chromium.launch(
                 headless=True, args=["--no-sandbox", "--disable-setuid-sandbox"]
             )
             try:
                 context = await browser.new_context(extra_http_headers=_DEFAULT_HEADERS)
+                await netguard.guard_context(context)
                 page = await context.new_page()
                 for attempt in range(2):
                     try:
@@ -544,6 +550,11 @@ async def parse_resource(resource: dict, limit: int = None, blocked_keywords: li
             f"БЛОКИРОВКА {name}: {e.reason} — пропускаем ресурс следующие {pause_h} ч"
         )
         await _notify_state(resource, "blocked", _blocked_msg(resource, e.reason, pause_h))
+        return [], problem
+    except netguard.UnsafeURL as e:
+        problem = f"запрещённый URL (не публичный http/https): {e}"
+        logger.error(f"ОТКАЗ парсинга {resource.get('name', 'unknown')}: {problem}")
+        await _notify_state(resource, "error", _admin_msg(resource, problem))
         return [], problem
     except Exception as e:
         problem = f"сайт недоступен: {e}"

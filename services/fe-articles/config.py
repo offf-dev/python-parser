@@ -87,6 +87,10 @@ PAGE_GOTO_RETRIES = 5
 
 # ====================== Web ======================
 PORT = int(os.getenv("PORT", 5000))
+
+# Пароль на веб-интерфейс (HTTP Basic Auth). Без него UI в проде не отдаётся.
+UI_USER = os.getenv("UI_USER", "admin")
+UI_PASSWORD = os.getenv("UI_PASSWORD") or None
 APP_ENV = os.getenv("APP_ENV", "production").lower()
 
 

@@ -19,6 +19,7 @@ import requests
 from bs4 import BeautifulSoup
 from flask import Blueprint, Response, send_from_directory
 
+import netguard
 from logging_setup import get_logger
 
 
@@ -84,6 +85,11 @@ def _fetch_favicon(domain: str) -> str | None:
     if domain in _FAVICON_OVERRIDES:
         candidate_urls.append(_FAVICON_OVERRIDES[domain])
     try:
+        netguard.check_url(site_url)
+    except netguard.UnsafeURL as e:
+        logger.warning(f"favicon skipped for {domain}: {e}")
+        return None
+    try:
         r = requests.get(site_url, headers=_HEADERS, timeout=5, allow_redirects=True)
         if r.ok:
             soup = BeautifulSoup(r.text, "lxml")
@@ -107,6 +113,7 @@ def _fetch_favicon(domain: str) -> str | None:
     }
     for cand in candidate_urls:
         try:
+            netguard.check_url(cand)
             resp = requests.get(cand, headers=_HEADERS, timeout=5, allow_redirects=True)
             if not (resp.ok and resp.content and len(resp.content) > 50):
                 continue

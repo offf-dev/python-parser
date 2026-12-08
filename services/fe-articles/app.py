@@ -19,6 +19,7 @@ import scheduler as sched
 import storage
 import watchdog as wd
 from logging_setup import setup_logging
+from auth import init_auth
 from routes import register_blueprints
 
 
@@ -30,6 +31,7 @@ storage.ensure_schema()
 
 def create_app() -> Flask:
     app = Flask(__name__, static_folder="static", template_folder="templates")
+    init_auth(app)
     register_blueprints(app)
     return app
 
