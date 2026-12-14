@@ -590,7 +590,11 @@ async def run_auto_parse():
         logger.info("Запуск автопарсинга")
         resources = storage.load_resources()
         if not resources:
-            await bot.send_articles("База ресурсов пуста")
+            # В админ-чат, не в публичный канал: подписчикам служебное
+            # сообщение ни к чему. Обычно значит, что все ресурсы выключены
+            # (active=0) или БД не отвечает.
+            logger.warning("Нет активных ресурсов — автопарсинг пропущен")
+            await bot.send_log("Нет ни одного активного ресурса (sites.active=1) — парсить нечего.")
             return
 
         all_new = []
