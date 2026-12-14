@@ -144,8 +144,6 @@ async def send_startup_message():
         f"• Trickle-отправка — каждые {config.SENDER_INTERVAL_MINUTES} мин\n\n"
         "Первый парсинг через 30 секунд."
     )
-    # В summary-канал — операционный апдейт
-    await bot.send_summary(msg)
     # В logs-чат — на случай если контейнер ожил после watchdog-кика, чтобы было видно.
     # Именно notice, а не send_log: send_log вешает шапку «🚨 Ошибка в парсере!», и
     # штатный старт выглядел в чате как авария.
